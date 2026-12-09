@@ -47,6 +47,7 @@ select[data-v="CANCEL"]{background:#fee2e2;color:#991b1b;border-color:#fca5a5}
 .ph img{width:100%;height:100%;object-fit:cover;display:block}
 .ph b{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);color:#fff;font-size:10px;padding:2px 5px;font-weight:500}
 .ph button{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:14px;line-height:1}
+#pCard.need{border-color:var(--er);box-shadow:0 0 0 2px rgba(220,38,38,.25)}
 /* tombol simpan */
 .savebar{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom,0));padding:8px 12px;background:linear-gradient(transparent,var(--bg) 40%);z-index:9}
 .savebar>div{max-width:760px;margin:0 auto}
@@ -139,8 +140,9 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--bd);border-
       <div style="font-size:11px;color:var(--mu)">Kotak biru = status yang diubah pada laporan ini.</div>
     </div>
 
-    <div class="card p12">
-      <h3>Foto Dokumentasi <span id="pCnt" style="text-transform:none"></span></h3>
+    <div class="card p12" id="pCard">
+      <h3>Foto Dokumentasi <b style="color:var(--er)" title="Wajib">*</b> <span id="pCnt" style="text-transform:none"></span></h3>
+      <div style="font-size:12px;color:var(--mu);margin:-4px 0 8px">Wajib minimal 1 foto dari kamera atau galeri.</div>
       <div class="pb">
         <button class="btn g" id="bCam">📷 Kamera</button>
         <button class="btn g" id="bGal">🖼 Galeri</button>
@@ -369,6 +371,7 @@ async function addFiles(files){
 }
 function renderPhotos(){
   $('#pCnt').textContent='('+photos.length+'/'+MAXP+')';
+  if(photos.length)$('#pCard').classList.remove('need');
   $('#ph').innerHTML=photos.map((p,i)=>'<div><img src="'+p.data+'" alt="foto '+(i+1)+'"><b>'+p.kb+' KB · '+p.t+'</b><button data-rm="'+i+'" aria-label="Hapus foto">×</button></div>').join('');
 }
 
@@ -380,10 +383,10 @@ async function saveReport(){
   const fl=$('#iFloor').value,zn=$('#iZone').value;
   if(!fl||!zn||!camId||(!isNew&&!r))return toast('Pilih Lantai, Zona & ID Camera dulu');
   if(isNew&&find(camId))return toast('ID-CAM sudah ada, pilih dari daftar');
+  if(!photos.length){$('#pCard').classList.add('need');$('#pCard').scrollIntoView({behavior:'smooth',block:'center'});return toast('Foto wajib: ambil dari kamera atau upload dari galeri')}
   const st={};
   document.querySelectorAll('#stRows select').forEach(el=>{if(el.value&&el.value!==(r?norm(r[el.dataset.t]):''))st[el.dataset.t]=el.value});
   const note=$('#iNote').value.trim();
-  if(!Object.keys(st).length&&!note&&!photos.length)return toast('Ubah minimal satu status, atau tambah foto/catatan');
   saving=true;btn.className='save busy';btn.innerHTML='<span class="spin"></span> Menyimpan…';
   const t0=Date.now();
   try{
