@@ -471,7 +471,7 @@ async function copyReport(){
 function openCfg(){
   $('#sheet').innerHTML='<b style="font-size:18px">Pengaturan</b>'+
   '<label>Nama pelapor</label><input id="cN" value="'+esc(CFG.name)+'" placeholder="mis. Budi (Teknisi)">'+
-  '<label>URL Web App (Apps Script, berakhiran /exec)</label><input id="cU" value="'+esc(CFG.url)+'" placeholder="https://script.google.com/macros/s/…/exec">'+
+  '<label>URL Web App (Apps Script, berakhiran /exec)</label><input id="cU" value="'+esc(CFG.url)+'" placeholder="https://script.google.com/macros/s/AKfycbzVg5c0MpUlxJnAvH40tp2Ywa9dIdOJQbZaxO-3n7K5KwRaqTkPgGL1gZCm8tLrncTApA/exec">'+
   '<label>Token</label><input id="cT" type="password" value="'+esc(CFG.token)+'">'+
   '<p style="color:var(--mu);font-size:12px">Sinkron terakhir: '+(S.last?new Date(S.last).toLocaleString('id-ID'):'belum pernah')+' · Antrian: '+S.queue.length+'</p>'+
   '<div class="g2"><button class="btn g" data-close>Batal</button><button class="btn" id="cSave">Simpan & Sync</button></div>';
