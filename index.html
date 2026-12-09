@@ -103,8 +103,6 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--bd);border-
 #login p.sub{margin:2px 0 14px;text-align:center;color:var(--mu);font-size:13px}
 #lErr{color:var(--er);font-size:13px;min-height:18px;margin:8px 0 0}
 .pw{position:relative}.pw button{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--mu);padding:8px;font-size:16px}
-#login details{margin-top:12px;font-size:12px;color:var(--mu)}
-#login summary{cursor:pointer}
 </style>
 </head>
 <body>
@@ -195,7 +193,6 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--bd);border-
   <label>Password</label><div class="pw"><input id="lP" type="password" autocomplete="current-password" required><button type="button" id="lEye" aria-label="Tampilkan password">👁</button></div>
   <div id="lErr" role="alert"></div>
   <button class="btn" id="lBtn" type="submit" style="margin-top:8px">Masuk</button>
-  <details id="lSrv"><summary>Server</summary><label>URL Web App (Apps Script, berakhiran /exec)</label><input id="lUrl" placeholder="https://script.google.com/macros/s/.../exec"></details>
 </form></div>
 <div class="modal h" id="modal"><div class="sheet" id="sheet"></div></div>
 <div id="toast"></div>
@@ -513,7 +510,6 @@ function openCfg(){
 /* ---------- login / logout ---------- */
 function showLogin(msg){
   $('#login').classList.remove('h');
-  $('#lUrl').value=CFG.url||'';
   $('#lU').value=CFG.username||'';$('#lP').value='';
   $('#lErr').textContent=msg||'';
   $('#modal').classList.add('h');
@@ -534,10 +530,9 @@ function logout(){
 }
 async function doLogin(ev){
   ev.preventDefault();
-  const u=$('#lU').value.trim(),p=$('#lP').value,url=$('#lUrl').value.trim();
+  const u=$('#lU').value.trim(),p=$('#lP').value,url=CFG.url||DEFAULT_URL;
   const err=m=>{$('#lErr').textContent=m};err('');
   if(!navigator.onLine)return err('Perlu koneksi internet untuk login');
-  if(!url)return err('Isi URL server');
   if(S.queue.length&&CFG.username&&CFG.username.toLowerCase()!==u.toLowerCase())
     return err('Ada '+S.queue.length+' data belum terkirim milik @'+CFG.username+'. Login sebagai akun itu dulu untuk sinkron.');
   const btn=$('#lBtn');btn.disabled=true;btn.textContent='Memeriksa…';
