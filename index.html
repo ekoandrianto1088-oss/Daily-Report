@@ -129,7 +129,7 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--bd);border-
       <input id="iNewId" placeholder="ID camera baru, mis. IN-010" style="display:none;margin-top:6px">
       <div class="g2">
         <div><label>Room</label><input id="iRoom" placeholder="Nama ruangan"></div>
-        <div><label>Category CAM</label><select id="iCat"><option>Indoor</option><option>Outdoor</option></select></div>
+        <div><label>Category CAM</label><input id="iCat" value="Indoor" readonly tabindex="-1" aria-readonly="true" style="background:var(--bg);pointer-events:none;font-weight:600"></div>
       </div>
     </div>
 
@@ -327,7 +327,8 @@ function loadCam(){
   toggleNew();
   const r=find($('#iId').value);
   document.querySelectorAll('#stRows select').forEach(el=>{el.value=r?norm(r[el.dataset.t]):'';markSel(el)});
-  if(r){$('#iRoom').value=r.Room||'';$('#iCat').value=r['CAT-CCTV']==='Outdoor'?'Outdoor':'Indoor'}
+  $('#iCat').value=r&&r['CAT-CCTV']==='Outdoor'?'Outdoor':'Indoor';
+  if(r)$('#iRoom').value=r.Room||'';
 }
 function pickCam(id){
   const r=find(id);if(!r)return;
