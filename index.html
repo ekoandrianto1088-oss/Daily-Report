@@ -94,6 +94,17 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--bd);border-
 .empty{text-align:center;color:var(--mu);padding:36px 12px}
 #toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:#111827;color:#fff;padding:9px 16px;border-radius:99px;font-size:13px;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%;text-align:center}
 #toast.s{opacity:1}
+/* login */
+#login{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto}
+#login.h{display:none}
+#login .box{width:100%;max-width:380px;padding:22px}
+#login .logo{width:56px;height:56px;border-radius:14px;background:var(--pr);display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 10px}
+#login h2{margin:0;text-align:center;font-size:20px}
+#login p.sub{margin:2px 0 14px;text-align:center;color:var(--mu);font-size:13px}
+#lErr{color:var(--er);font-size:13px;min-height:18px;margin:8px 0 0}
+.pw{position:relative}.pw button{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--mu);padding:8px;font-size:16px}
+#login details{margin-top:12px;font-size:12px;color:var(--mu)}
+#login summary{cursor:pointer}
 </style>
 </head>
 <body>
@@ -178,6 +189,14 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--bd);border-
   <button data-tab="sum"><span>📊</span>Ringkasan</button>
   <button data-tab="rep"><span>📝</span>Laporan</button>
 </nav>
+<div id="login" class="h"><form class="card box" id="lForm" autocomplete="on">
+  <div class="logo">📷</div><h2>CCTV DISM</h2><p class="sub">Masuk untuk mengisi laporan harian</p>
+  <label style="margin-top:0">Username</label><input id="lU" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+  <label>Password</label><div class="pw"><input id="lP" type="password" autocomplete="current-password" required><button type="button" id="lEye" aria-label="Tampilkan password">👁</button></div>
+  <div id="lErr" role="alert"></div>
+  <button class="btn" id="lBtn" type="submit" style="margin-top:8px">Masuk</button>
+  <details id="lSrv"><summary>Server</summary><label>URL Web App (Apps Script, berakhiran /exec)</label><input id="lUrl" placeholder="https://script.google.com/macros/s/.../exec"></details>
+</form></div>
 <div class="modal h" id="modal"><div class="sheet" id="sheet"></div></div>
 <div id="toast"></div>
 
@@ -198,7 +217,12 @@ if(!S.rows||!S.rows.length){
   S.rows=SEED.map(a=>{const r={Floor:'GF',Zone:a[0],'ID-CAM':a[1],'Start Date':a[2],Room:a[3],Keterangan:a[4],'CAT-CCTV':'Indoor',Catatan:''};TASKS.forEach(t=>r[t]='');return r});
   S.seed=true;
 }
-let CFG=load('cctv_cfg',{url:'',token:'',name:''});
+const DEFAULT_URL='https://script.google.com/macros/s/AKfycbzVg5c0MpUlxJnAvH40tp2Ywa9dIdOJQbZaxO-3n7K5KwRaqTkPgGL1gZCm8tLrncTApA/exec';
+let CFG=load('cctv_cfg',{});
+CFG=Object.assign({url:DEFAULT_URL,session:'',username:'',name:'',role:''},CFG);
+delete CFG.token; // token bersama versi lama tidak dipakai lagi
+const saveCfg=()=>localStorage.setItem('cctv_cfg',JSON.stringify(CFG));
+const isAdmin=()=>CFG.role==='admin';
 let syncing=false,saving=false,photos=[];
 const F={q:'',floor:'',zone:'',st:''};
 
@@ -240,12 +264,16 @@ function push(op){
   clearTimeout(push.t);push.t=setTimeout(()=>sync(false),1500);
 }
 async function call(body){
-  const r=await fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({token:CFG.token},body))});
-  const j=await r.json();if(!j.ok)throw new Error(j.error||'Server menolak');return j;
+  const r=await fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({session:CFG.session},body))});
+  const j=await r.json();
+  if(!j.ok){if(j.code==='AUTH'){forceLogout()}const e=new Error(j.error||'Server menolak');e.code=j.code;throw e}
+  if(j.user){CFG.name=j.user.name;CFG.role=j.user.role;saveCfg()}
+  return j;
 }
 async function sync(manual){
   if(syncing)return;
-  if(!CFG.url||!CFG.token){if(manual){toast('Isi URL & token di Pengaturan');openCfg()}return}
+  if(!CFG.session){showLogin();return}
+  if(!CFG.url){if(manual){toast('Isi URL server');openCfg()}return}
   if(!navigator.onLine){if(manual)toast('Offline – data aman tersimpan di perangkat');return}
   syncing=true;status();
   try{
@@ -470,16 +498,67 @@ async function copyReport(){
 /* ---------- pengaturan ---------- */
 function openCfg(){
   $('#sheet').innerHTML='<b style="font-size:18px">Pengaturan</b>'+
-  '<label>Nama pelapor</label><input id="cN" value="'+esc(CFG.name)+'" placeholder="mis. Budi (Teknisi)">'+
-  '<label>URL Web App (Apps Script, berakhiran /exec)</label><input id="cU" value="'+esc(CFG.url)+'" placeholder="https://script.google.com/macros/s/AKfycbzVg5c0MpUlxJnAvH40tp2Ywa9dIdOJQbZaxO-3n7K5KwRaqTkPgGL1gZCm8tLrncTApA/exec">'+
-  '<label>Token</label><input id="cT" type="password" value="'+esc(CFG.token)+'">'+
+  '<div class="now" style="margin-top:10px"><span>👤</span><span><b>'+esc(CFG.name||CFG.username)+'</b><br><small style="color:var(--mu)">@'+esc(CFG.username)+' · '+esc(CFG.role||'petugas')+'</small></span></div>'+
+  '<label>URL Web App (Apps Script, berakhiran /exec)</label><input id="cU" value="'+esc(CFG.url)+'" placeholder="https://script.google.com/macros/s/.../exec">'+
   '<p style="color:var(--mu);font-size:12px">Sinkron terakhir: '+(S.last?new Date(S.last).toLocaleString('id-ID'):'belum pernah')+' · Antrian: '+S.queue.length+'</p>'+
-  '<div class="g2"><button class="btn g" data-close>Batal</button><button class="btn" id="cSave">Simpan & Sync</button></div>';
+  '<div class="g2"><button class="btn g" data-close>Batal</button><button class="btn" id="cSave">Simpan & Sync</button></div>'+
+  '<h3 style="margin-top:18px">Ubah password</h3>'+
+  '<input id="pOld" type="password" autocomplete="current-password" placeholder="Password lama">'+
+  '<input id="pNew" type="password" autocomplete="new-password" placeholder="Password baru (min. 6 karakter)" style="margin-top:8px">'+
+  '<button class="btn g" id="pSave" style="margin-top:8px">Ubah password</button>'+
+  '<button class="btn" id="outBtn" style="margin-top:16px;background:var(--er)">Keluar (Logout)</button>';
   $('#modal').classList.remove('h');
 }
 
+/* ---------- login / logout ---------- */
+function showLogin(msg){
+  $('#login').classList.remove('h');
+  $('#lUrl').value=CFG.url||'';
+  $('#lU').value=CFG.username||'';$('#lP').value='';
+  $('#lErr').textContent=msg||'';
+  $('#modal').classList.add('h');
+  setTimeout(()=>($('#lU').value?$('#lP'):$('#lU')).focus(),50);
+}
+function hideLogin(){$('#login').classList.add('h')}
+function applyUser(){
+  $('#addBtn').style.display=isAdmin()?'':'none';
+  $('#who').textContent=CFG.name||CFG.username||'';
+}
+function forceLogout(){ // sesi ditolak server; antrian & data lokal tetap aman
+  CFG.session='';saveCfg();showLogin('Sesi berakhir, silakan login lagi');
+}
+function logout(){
+  const n=S.queue.length;
+  if(n&&!confirm(n+' data belum terkirim ke server dan akan tetap di perangkat sampai '+(CFG.username||'pengguna ini')+' login & sinkron lagi. Tetap keluar?'))return;
+  CFG.session='';CFG.role='';saveCfg();showLogin();
+}
+async function doLogin(ev){
+  ev.preventDefault();
+  const u=$('#lU').value.trim(),p=$('#lP').value,url=$('#lUrl').value.trim();
+  const err=m=>{$('#lErr').textContent=m};err('');
+  if(!navigator.onLine)return err('Perlu koneksi internet untuk login');
+  if(!url)return err('Isi URL server');
+  if(S.queue.length&&CFG.username&&CFG.username.toLowerCase()!==u.toLowerCase())
+    return err('Ada '+S.queue.length+' data belum terkirim milik @'+CFG.username+'. Login sebagai akun itu dulu untuk sinkron.');
+  const btn=$('#lBtn');btn.disabled=true;btn.textContent='Memeriksa…';
+  try{
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'login',username:u,password:p})});
+    const j=await r.json();
+    if(!j.ok)throw new Error(j.error||'Login gagal');
+    CFG={url,session:j.session,username:j.user.username,name:j.user.name,role:j.user.role};saveCfg();
+    hideLogin();applyUser();render();sync(true);
+  }catch(e){err(e.message==='Failed to fetch'?'Tidak bisa menghubungi server. Periksa URL & koneksi.':e.message)}
+  btn.disabled=false;btn.textContent='Masuk';$('#lP').value='';
+}
+async function changePw(){
+  const o=$('#pOld').value,n=$('#pNew').value;
+  if(!o||!n)return toast('Isi password lama & baru');
+  try{await call({action:'changePassword',oldPassword:o,newPassword:n});toast('Password diubah ✓');$('#pOld').value=$('#pNew').value=''}
+  catch(e){toast(e.message)}
+}
+
 /* ---------- render & event ---------- */
-function render(){status();buildSelects();filters();list();summary();report();$('#who').textContent=CFG.name||'(isi nama di ⚙)'}
+function render(){status();buildSelects();filters();list();summary();report();applyUser()}
 function showTab(t){document.querySelectorAll('.sec').forEach(e=>e.classList.toggle('a',e.id==='s-'+t));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('a',b.dataset.tab===t))}
 
 document.addEventListener('click',e=>{
@@ -489,7 +568,9 @@ document.addEventListener('click',e=>{
   const tb=e.target.closest('[data-tab]');if(tb){showTab(tb.dataset.tab);return}
   if(e.target.id==='aSave')return saveAdd();
   if(e.target.id==='copyBtn')return copyReport();
-  if(e.target.id==='cSave'){CFG={name:$('#cN').value.trim(),url:$('#cU').value.trim(),token:$('#cT').value.trim()};localStorage.setItem('cctv_cfg',JSON.stringify(CFG));$('#modal').classList.add('h');render();sync(true);return}
+  if(e.target.id==='cSave'){CFG.url=$('#cU').value.trim();saveCfg();$('#modal').classList.add('h');render();sync(true);return}
+  if(e.target.id==='pSave')return changePw();
+  if(e.target.id==='outBtn'){$('#modal').classList.add('h');return logout()}
 });
 $('#iFloor').onchange=()=>{buildSelects();loadCam()};
 $('#iZone').onchange=()=>{buildSelects();loadCam()};
@@ -502,6 +583,8 @@ $('#fGal').onchange=async e=>{await addFiles([...e.target.files]);e.target.value
 $('#saveBtn').onclick=saveReport;
 $('#syncBtn').onclick=()=>sync(true);
 $('#cfgBtn').onclick=openCfg;
+$('#lForm').addEventListener('submit',doLogin);
+$('#lEye').onclick=()=>{const i=$('#lP');i.type=i.type==='password'?'text':'password'};
 $('#addBtn').onclick=openAdd;
 $('#q').oninput=e=>{F.q=e.target.value;list()};
 $('#fFloor').onchange=e=>{F.floor=e.target.value;list()};
@@ -523,7 +606,7 @@ try{
 }catch(e){}
 
 stRows();renderPhotos();tick();render();
-if(!CFG.url)setTimeout(openCfg,400);else sync(false);
+if(!CFG.session)showLogin();else sync(false);
 </script>
 </body>
 </html>
