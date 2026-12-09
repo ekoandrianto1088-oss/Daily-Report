@@ -124,7 +124,7 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--bd);border-
         <div><label>Lantai</label><select id="iFloor"></select></div>
         <div><label>Zona</label><select id="iZone"></select></div>
       </div>
-      <label>ID Camera</label><select id="iId"></select>
+      <label>ID Camera</label><input id="iQ" type="search" placeholder="🔍 Cari ID / ruangan (mis. IN-008, PDU)" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" style="margin-bottom:6px"><select id="iId"></select>
       <div id="idInfo" style="font-size:11px;color:var(--mu);margin-top:4px"></div>
       <input id="iNewId" placeholder="ID camera baru, mis. IN-010" style="display:none;margin-top:6px">
       <div class="g2">
@@ -310,10 +310,11 @@ function buildSelects(){
   setOpts('#iFloor',floorList(),'Pilih lantai');
   setOpts('#iZone',zoneList(),'Pilih zona');
   const fl=$('#iFloor').value,zn=$('#iZone').value,was=$('#iId').value;
-  const ids=S.rows.filter(r=>(!fl||r.Floor===fl)&&(!zn||r.Zone===zn)).map(r=>r['ID-CAM']).sort(nat);
-  setOpts('#iId',ids,ids.length?'Pilih ID camera':'Belum ada kamera – tekan Sync');
+  const q=($('#iQ').value||'').trim().toLowerCase();
+  const ids=S.rows.filter(r=>q?(String(r['ID-CAM']).toLowerCase().includes(q)||String(r.Room||'').toLowerCase().includes(q)||String(r.Keterangan||'').toLowerCase().includes(q)):((!fl||r.Floor===fl)&&(!zn||r.Zone===zn))).map(r=>r['ID-CAM']).sort(nat); // saat mencari, cari di semua lantai/zona
+  setOpts('#iId',ids,ids.length?'Pilih ID camera':(q?'Tidak ditemukan':'Belum ada kamera – tekan Sync'));
   toggleNew();
-  $('#idInfo').textContent=S.seed?'Data contoh bawaan ('+S.rows.length+' kamera) – tekan Sync untuk mengambil database Google Sheets':ids.length+' kamera ditampilkan dari database ('+S.rows.length+' total)'+(S.last?' · sync '+new Date(S.last).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'');
+  $('#idInfo').textContent=q?ids.length+' kamera cocok dengan "'+q+'"':S.seed?'Data contoh bawaan ('+S.rows.length+' kamera) – tekan Sync untuk mengambil database Google Sheets':ids.length+' kamera ditampilkan dari database ('+S.rows.length+' total)'+(S.last?' · sync '+new Date(S.last).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'');
 }
 function stRows(){
   $('#stRows').innerHTML=TASKS.map(t=>'<div class="sr"><span>'+t+'</span><select data-t="'+t+'" data-v=""><option value="">— tidak diubah</option>'+ST.map(s=>'<option>'+s+'</option>').join('')+'</select></div>').join('');
@@ -332,6 +333,7 @@ function loadCam(){
 }
 function pickCam(id){
   const r=find(id);if(!r)return;
+  $('#iQ').value='';
   $('#iFloor').value=r.Floor;buildSelects();$('#iZone').value=r.Zone;buildSelects();$('#iId').value=id;loadCam();showTab('input');window.scrollTo(0,0);
 }
 function tick(){$('#now').textContent=fmtView(new Date())}
@@ -605,6 +607,13 @@ document.addEventListener('click',e=>{
 });
 $('#iFloor').onchange=()=>{buildSelects();loadCam()};
 $('#iZone').onchange=()=>{buildSelects();loadCam()};
+$('#iQ').oninput=()=>{
+  buildSelects();
+  const ids=[...$('#iId').options].map(o=>o.value).filter(Boolean);
+  if(ids.length===1){const r=find(ids[0]);$('#iId').value=ids[0];if(r){$('#iFloor').value=r.Floor;$('#iZone').value=r.Zone}loadCam()}
+  else if(!$('#iId').value)loadCam();
+};
+$('#iQ').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}};
 $('#iId').onchange=()=>{const r=find($('#iId').value);if(r){$('#iFloor').value=r.Floor;$('#iZone').value=r.Zone;buildSelects();$('#iId').value=r['ID-CAM']}loadCam()};
 $('#stRows').addEventListener('change',e=>{if(e.target.matches('select'))markSel(e.target)});
 $('#bCam').onclick=()=>$('#fCam').click();
