@@ -116,6 +116,7 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--bd);border-
         <div><label>Zona</label><select id="iZone"></select></div>
       </div>
       <label>ID Camera</label><select id="iId"></select>
+      <div id="idInfo" style="font-size:11px;color:var(--mu);margin-top:4px"></div>
       <input id="iNewId" placeholder="ID camera baru, mis. IN-010" style="display:none;margin-top:6px">
       <div class="g2">
         <div><label>Room</label><input id="iRoom" placeholder="Nama ruangan"></div>
@@ -192,6 +193,11 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){re
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let S=load('cctv_state',{rows:[],queue:[],reports:[],last:null});
 S.reports=S.reports||[];
+const SEED=[['A','IN-001','22-Oct-26','MMR-A','MMR-A'],['A','IN-002','22-Oct-26','MMR-A','MMR-A'],['A','IN-003','22-Oct-26','Lift Service','Depan Lift Service'],['A','IN-004','22-Oct-26','CRAH','Depan Pintu CRAH'],['A','IN-005','22-Oct-26','Staging Room','Staging Room'],['A','IN-006','22-Oct-26','Staging Room','Staging Room'],['A','IN-007','22-Oct-26','Staging Room','Pintu Staging Room'],['A','IN-008','23-Oct-26','PDU Room','PDU-L1-S1-1A2'],['A','IN-009','23-Oct-26','PDU Room','PDU-L1-S1-1B2']];
+if(!S.rows||!S.rows.length){
+  S.rows=SEED.map(a=>{const r={Floor:'GF',Zone:a[0],'ID-CAM':a[1],'Start Date':a[2],Room:a[3],Keterangan:a[4],'CAT-CCTV':'Indoor',Catatan:''};TASKS.forEach(t=>r[t]='');return r});
+  S.seed=true;
+}
 let CFG=load('cctv_cfg',{url:'',token:'',name:''});
 let syncing=false,saving=false,photos=[];
 const F={q:'',floor:'',zone:'',st:''};
@@ -253,7 +259,7 @@ async function sync(manual){
     if(!j)j=await call({ops:[]});
     S.rows=j.rows;S.reports=j.reports||[];
     S.queue.forEach(o=>applyOp(S.rows,o));
-    S.last=Date.now();save();
+    S.last=Date.now();S.seed=false;save();
     if(manual)toast('Sinkron berhasil ✓');
   }catch(e){if(manual)toast('Gagal sinkron: '+e.message)}
   syncing=false;render();
@@ -277,13 +283,14 @@ const curCamId=()=>{const v=$('#iId').value;return v==='__new'?$('#iNewId').valu
 function toggleNew(){$('#iNewId').style.display=$('#iId').value==='__new'?'':'none'}
 function buildSelects(){
   setOpts('#iFloor',floorList(),'Pilih lantai');
-  const fl=$('#iFloor').value;
-  setOpts('#iZone',fl?zoneList():[],fl?'Pilih zona':'Pilih lantai dulu');
-  const zn=$('#iZone').value,was=$('#iId').value;
-  const ids=fl&&zn?S.rows.filter(r=>r.Floor===fl&&r.Zone===zn).map(r=>r['ID-CAM']).sort(nat):[];
-  setOpts('#iId',ids,fl&&zn?(ids.length?'Pilih ID camera':'Belum ada kamera – pilih ➕ ID baru'):'Pilih zona dulu');
-  if(fl&&zn){const o=document.createElement('option');o.value='__new';o.textContent='➕ ID baru…';$('#iId').appendChild(o);if(was==='__new')$('#iId').value='__new'}
+  setOpts('#iZone',zoneList(),'Pilih zona');
+  const fl=$('#iFloor').value,zn=$('#iZone').value,was=$('#iId').value;
+  const ids=S.rows.filter(r=>(!fl||r.Floor===fl)&&(!zn||r.Zone===zn)).map(r=>r['ID-CAM']).sort(nat);
+  setOpts('#iId',ids,ids.length?'Pilih ID camera':'Belum ada kamera – pilih ➕ ID baru');
+  const o=document.createElement('option');o.value='__new';o.textContent='➕ ID baru…';$('#iId').appendChild(o);
+  if(was==='__new')$('#iId').value='__new';
   toggleNew();
+  $('#idInfo').textContent=S.seed?'Data contoh bawaan ('+S.rows.length+' kamera) – tekan Sync untuk mengambil database Google Sheets':ids.length+' kamera ditampilkan dari database ('+S.rows.length+' total)'+(S.last?' · sync '+new Date(S.last).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'');
 }
 function stRows(){
   $('#stRows').innerHTML=TASKS.map(t=>'<div class="sr"><span>'+t+'</span><select data-t="'+t+'" data-v=""><option value="">— tidak diubah</option>'+ST.map(s=>'<option>'+s+'</option>').join('')+'</select></div>').join('');
@@ -486,9 +493,9 @@ document.addEventListener('click',e=>{
   if(e.target.id==='copyBtn')return copyReport();
   if(e.target.id==='cSave'){CFG={name:$('#cN').value.trim(),url:$('#cU').value.trim(),token:$('#cT').value.trim()};localStorage.setItem('cctv_cfg',JSON.stringify(CFG));$('#modal').classList.add('h');render();sync(true);return}
 });
-$('#iFloor').onchange=()=>{$('#iZone').value='';$('#iId').value='';buildSelects();loadCam()};
-$('#iZone').onchange=()=>{$('#iId').value='';buildSelects();loadCam()};
-$('#iId').onchange=loadCam;
+$('#iFloor').onchange=()=>{buildSelects();loadCam()};
+$('#iZone').onchange=()=>{buildSelects();loadCam()};
+$('#iId').onchange=()=>{const r=find($('#iId').value);if(r){$('#iFloor').value=r.Floor;$('#iZone').value=r.Zone;buildSelects();$('#iId').value=r['ID-CAM']}loadCam()};
 $('#stRows').addEventListener('change',e=>{if(e.target.matches('select'))markSel(e.target)});
 $('#bCam').onclick=()=>$('#fCam').click();
 $('#bGal').onclick=()=>$('#fGal').click();
