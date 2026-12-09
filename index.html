@@ -286,9 +286,7 @@ function buildSelects(){
   setOpts('#iZone',zoneList(),'Pilih zona');
   const fl=$('#iFloor').value,zn=$('#iZone').value,was=$('#iId').value;
   const ids=S.rows.filter(r=>(!fl||r.Floor===fl)&&(!zn||r.Zone===zn)).map(r=>r['ID-CAM']).sort(nat);
-  setOpts('#iId',ids,ids.length?'Pilih ID camera':'Belum ada kamera – pilih ➕ ID baru');
-  const o=document.createElement('option');o.value='__new';o.textContent='➕ ID baru…';$('#iId').appendChild(o);
-  if(was==='__new')$('#iId').value='__new';
+  setOpts('#iId',ids,ids.length?'Pilih ID camera':'Belum ada kamera – tekan Sync');
   toggleNew();
   $('#idInfo').textContent=S.seed?'Data contoh bawaan ('+S.rows.length+' kamera) – tekan Sync untuk mengambil database Google Sheets':ids.length+' kamera ditampilkan dari database ('+S.rows.length+' total)'+(S.last?' · sync '+new Date(S.last).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'');
 }
